@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sign Language To Avatar Translator</title>
+    <!-- MediaPipe Dependencies -->
+    <script src="https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils/camera_utils.js" crossorigin="anonymous"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@mediapipe/control_utils/control_utils.js" crossorigin="anonymous"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@mediapipe/drawing_utils/drawing_utils.js" crossorigin="anonymous"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@mediapipe/hands/hands.js" crossorigin="anonymous"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@mediapipe/face_mesh/face_mesh.js" crossorigin="anonymous"></script>
+    
+    <!-- TensorFlow.js and KNN Classifier for lightning-fast In-Browser AI -->
+    <script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@tensorflow-models/knn-classifier"></script>
+    
+    <!-- Three.js for Digital Twin Avatar -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>AI Sign Language Translator & Digital Twin</h1>
+            <p>Translates gestures/expressions to Text, Speech, and 3D Avatar Animation</p>
+        </header>
+
+        <div class="main-content">
+            <!-- Left Side: Input (Camera) -->
+            <div class="input-section panel">
+                <h2>Live Input</h2>
+                <div class="video-container">
+                    <video class="input_video" autoplay playsinline></video>
+                    <canvas class="output_canvas" width="640" height="480"></canvas>
+                </div>
+                <div class="controls">
+                    <button id="start-btn">Start Translation</button>
+                    <button id="stop-btn">Stop</button>
+                </div>
+                <div class="status" id="status-text">Status: Waiting to start...</div>
+                
+                <hr style="margin: 15px 0; border-color: rgba(255,255,255,0.1);">
+                
+                <!-- Instant In-Browser AI Trainer -->
+                <div class="training-ui">
+                    <h3>⚡ Teach The AI A Gesture</h3>
+                    <p style="font-size: 0.85em; color: #ccc;">Select a word, make the gesture, and hold 'TRAIN' for 1 second.</p>
+                    
+                    <div style="display: flex; gap: 10px; margin-bottom: 10px; margin-top: 10px;">
+                        <select id="gesture-selector" style="flex: 1; padding: 8px; border-radius: 4px; background: #333; color: white; border: 1px solid #555;">
+                            <!-- Populated dynamically via JS -->
+                        </select>
+                        <button id="train-btn" style="background: var(--accent-color); font-weight: bold;">TRAIN 🎯</button>
+                    </div>
+                    
+                    <div style="display: flex; gap: 10px;">
+                        <button id="save-model-btn" style="flex: 1; font-size: 0.8em; padding: 8px;">💾 Save Brain to Browser</button>
+                        <button id="clear-model-btn" style="flex: 1; font-size: 0.8em; padding: 8px; background: #c62828;">🗑️ Erase Brain</button>
+                    </div>
+                    <div id="training-count-text" style="font-size: 0.8em; color: #aaa; margin-top: 5px;">Images in Brain: 0</div>
+                </div>
+            </div>
+
+            <!-- Right Side: Output (Digital Twin & Text) -->
+            <div class="output-section panel">
+                <h2>Digital Twin Output</h2>
+                <!-- 3D Avatar Container -->
+                <div id="avatar-container"></div>
+                
+                <!-- Text Output -->
+                <div class="translation-box">
+                    <h3>Translated Text:</h3>
+                    <p id="translated-text">...</p>
+                </div>
+                <div class="logs">
+                    <h3>System Logs:</h3>
+                    <ul id="log-list"></ul>
+                </div>
+            </div>
+            
+            <!-- Bottom Full-Width: Gesture Reference Chart -->
+            <div class="chart-section panel">
+                <h2>Supported Signs Reference Chart</h2>
+                <div class="chart-grid">
+                    <div class="chart-column">
+                        <h3>🔤 Alphabets (A-Z)</h3>
+                        <p><strong>✊ A</strong>: Fist, thumb on side</p>
+                        <p><strong>✋ B</strong>: Flat hand, tucked thumb</p>
+                        <p><strong>🗜️ C</strong>: Hand curved like 'C'</p>
+                        <p><strong>☝️ D</strong>: Index up, others forming 'O'</p>
+                        <p><strong>✊ E</strong>: Tight fist, curled fingers</p>
+                        <p><strong>👌 F</strong>: Okay sign</p>
+                        <p><strong>👉 G/H</strong>: Index sideways</p>
+                        <p><strong>🤙 I</strong>: Pinky up</p>
+                        <p><strong>🤙 J</strong>: Pinky up and moving</p>
+                        <p><strong>✌️ K</strong>: Peace sign, thumb inside</p>
+                        <p><strong>👆 L</strong>: Thumb & Index 'L'</p>
+                        <p><strong>✊ M/N/T</strong>: Fist, thumb tucked</p>
+                        <p><strong>⭕ O</strong>: Fingers curled to thumb</p>
+                        <p><strong>👇 P/Q</strong>: Pointing down</p>
+                        <p><strong>🤞 R</strong>: Crossed index/middle</p>
+                        <p><strong>👊 S</strong>: Fist, thumb front</p>
+                        <p><strong>👆 U</strong>: Index & middle up touching</p>
+                        <p><strong>✌️ V</strong>: Peace sign (spread apart)</p>
+                        <p><strong>🖐️ W</strong>: Index, middle, ring up</p>
+                        <p><strong>🪝 X</strong>: Index finger hooked</p>
+                        <p><strong>🤙 Y</strong>: Thumb & pinky</p>
+                        <p><strong>☝️ Z</strong>: Draw Z with index</p>
+                    </div>
+                    <div class="chart-column">
+                        <h3>🔢 Numbers (1-10)</h3>
+                        <p><strong>☝️ 1</strong>: Index up (D)</p>
+                        <p><strong>✌️ 2</strong>: Peace sign (V)</p>
+                        <p><strong>🤟 3</strong>: Thumb, Index, Middle up</p>
+                        <p><strong>✋ 4</strong>: Four fingers up (B)</p>
+                        <p><strong>🖐️ 5</strong>: All fingers open</p>
+                        <p><strong>🖐️ 6</strong>: Index, Middle, Ring up (W)</p>
+                        <p><strong>👌 7</strong>: Ring touching thumb</p>
+                        <p><strong>👌 8</strong>: Middle touching thumb</p>
+                        <p><strong>👌 9</strong>: Index touching thumb (F)</p>
+                        <p><strong>👍 10</strong>: Thumbs up wriggling</p>
+                    </div>
+                    <div class="chart-column">
+                        <h3>💬 Common Words</h3>
+                        <p><strong>🖐️ Hi / Hello</strong>: Open hand raised</p>
+                        <p><strong>🤙 Yes</strong>: Thumb and pinky extended</p>
+                        <p><strong>🤌 No</strong>: Index, middle, thumb touching</p>
+                        <p><strong>✋ Please</strong>: Flat hand to chest</p>
+                        <p><strong>✊ Sorry</strong>: Fist, thumb on side</p>
+                        <p><strong>🤚 Thank You</strong>: Flat hand from chin</p>
+                        <p><strong>👌 Good / Okay</strong>: Index and thumb making 'O'</p>
+                        <p><strong>🙏 Praying / Namaste</strong>: Two hands together</p>
+                        <p><strong>👏 Clapping</strong>: Two hands touching</p>
+                        <p><strong>🤟 Heart</strong>: Thumb, index, pinky open</p>
+                    </div>
+                    <div class="chart-column">
+                        <h3>🤟 Gestures & Actions</h3>
+                        <p><strong>✋ Raise Hand</strong>: All fingers open forward</p>
+                        <p><strong>👍 / 👎 Thumb</strong>: Up or down</p>
+                        <p><strong>👉 Direction</strong>: Index pointing sideways</p>
+                        <p><strong>🤘 Rock On</strong>: Index and pinky extended</p>
+                        <p><strong>✌️ Peace / Victory</strong>: Spread index/middle</p>
+                        <p><strong>🤞 Hope / Luck</strong>: Crossed index/middle</p>
+                        <p><strong>💪 Strength / Fight</strong>: Raised vertical fist</p>
+                        <p><strong>🤫 Mute / Shh</strong>: Index finger over lips</p>
+                        <p><strong>🖕 Middle Finger</strong>: Raised middle finger</p>
+                    </div>
+                    <div class="chart-column">
+                        <h3>🎭 Expressions</h3>
+                        <p><strong>😁 Happy/Laughing</strong>: Wide smile</p>
+                        <p><strong>😢 Sad/Crying</strong>: Frown, narrowed eyes</p>
+                        <p><strong>😠 Angry</strong>: Knitted eyebrows</p>
+                        <p><strong>😴 Sleepy/Tired</strong>: Eyes closed/narrowed</p>
+                        <p><strong>😐 Neutral</strong>: Resting face</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Application Logic -->
+    <script src="app.js"></script>
+</body>
+</html>
